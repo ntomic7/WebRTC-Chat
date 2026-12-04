@@ -122,8 +122,8 @@ export async function joinCall(createRoom: boolean): Promise<boolean>
     setRoomUrl(window.location.href, room);
     session.status = "Joining..";
 
-    socket.send({type: "join", room, createRoom, name: session.username});
     session.username = session.username.trim().slice(0, 30) || "Guest";
+    socket.send({type: "join", room, createRoom, name: session.username});
     return true;
 }
 export function startCall()
