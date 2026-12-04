@@ -1,7 +1,4 @@
 export function getRoomFromUrl(url: string): string{
-    const params = new URLSearchParams(url);
-    const roomUrl = params.get("room");
-
     return new URLSearchParams(url).get("room") ?? "";
 }
 
