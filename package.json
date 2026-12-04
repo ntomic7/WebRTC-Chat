@@ -1,0 +1,25 @@
+{
+  "name": "webrtc-chat",
+  "version": "1.0.0",
+  "description": "A video chat app with a text chat. People create a new room or join one using an invite link.\r Video, audio, and text messages go directly between their browsers using WebRTC.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "test:e2e": "playwright test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ntomic7/WebRTC-Chat.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/ntomic7/WebRTC-Chat/issues"
+  },
+  "homepage": "https://github.com/ntomic7/WebRTC-Chat#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}
