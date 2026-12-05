@@ -3,6 +3,8 @@
 A video chat app with a text chat. People create a new room or join one using an invite link.
 Video, audio, and text messages go directly between their browsers using WebRTC.
 
+![CI](https://github.com/ntomic7/WebRTC-Chat/actions/workflows/ci.yml/badge.svg)
+
 ## Features
 
 - Video and audio calls in rooms, with one connection per person (mesh)
@@ -13,7 +15,9 @@ Video, audio, and text messages go directly between their browsers using WebRTC.
 ## Tech stack
 - **Client:** Svelte 5, TypeScript, Vite
 - **Server:** Node.js, TypeScript, WebSockets
-- **Tests:** Vitest (unit and integration)
+- **Tests:** Vitest (unit and integration), Playwright (end-to-end)
+- **CI:** GitHub Actions
+- **Analytics:** PostHog, optional and off by default (see Telemetry)
 - **Packaging:** Docker 
 - **Hosting:** Render (server), Cloudflare (client) 
 
@@ -30,7 +34,7 @@ Start the server (port 8080):
 ```bash
 cd server
 npm install
-npm run dev
+npx tsx src/server.ts
 ```
 
 Start the client in a second terminal:
@@ -54,16 +58,56 @@ docker run --rm -p 8080:8080 webrtc-server
 
 ## Tests
 
-```
+Three levels:
+
+- **Unit tests** check message validation.
+- **Integration tests** start the real server and connect real WebSocket clients.
+- **End-to-end tests** (Playwright) open two or three browser windows with a fake
+  camera and microphone, and check that people can connect, chat and leave, and that
+  an unknown room is rejected.
+
+Unit and integration tests:
+
+```bash
 cd server
 npm test
 ```
+
+End-to-end tests, from the repo root (install the client and server first):
+
+```bash
+npm install
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright starts the server (port 8081) and the client (port 5173) itself, so nothing
+needs to be running. The fake camera means these tests check the connection and the
+chat, not the video quality.
+
+GitHub Actions runs the server tests, the client build and the end-to-end tests on every push.
+
+## Telemetry
+
+The app can send usage data to PostHog. It is off unless the settings below are
+provided, so local runs and tests send nothing.
+
+- **Sent:** event names and counts (call started, joined, left, message sent with the
+  number of people in the room, room created or closed, connection failures), and
+  error reports with stack traces.
+- **Not sent:** chat text, names, room ids, video or audio. Click autocapture and
+  session recording are switched off.
+
+To enable it, set `VITE_POSTHOG_KEY` and `VITE_POSTHOG_HOST` when building the client,
+and `POSTHOG_KEY` and `POSTHOG_HOST` for the server.
 
 ## Project structure
 ```
 server/ signaling server (createServer.ts, validate.ts), its tests and a Dockerfile
 client/ Svelte app (components in src/lib/components, call and chat logic in src/lib)
 shared/ Client and Server message types used by both
+e2e/    Playwright end-to-end tests
+.github/workflows/ci.yml    CI pipeline
 ```
 
 ## Design notes
@@ -82,8 +126,8 @@ shared/ Client and Server message types used by both
   crash it.
 - **Message order:** the client handles server messages one at a time, in order, so a
   network candidate is never applied before the offer it belongs to.
-- **Tests:** unit tests cover message validation, and integration tests start the real
-  server and connect real WebSocket clients.
+- **Tests:** unit tests cover message validation, integration tests start the real
+  server and connect real WebSocket clients, and end-to-end tests drive real browsers.
 
 ## Known limitations
 
