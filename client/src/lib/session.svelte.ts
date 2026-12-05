@@ -6,6 +6,7 @@ import {addMessage} from "./chat.svelte";
 import {setStream, stopStream} from "./streams.svelte";
 import {generateRoomId, setRoomUrl} from "./room";
 import {resetChat} from "./chat.svelte";
+import {track} from "./analytics";
 
 export const session = $state({
     myId: "",
@@ -34,6 +35,7 @@ async function onServerMessage(message: ServerMessage)
             break;
         }
         case "room-not-found": {
+            track("room_not_found");
             leaveCall();
             session.status = "That room doesn't exist.";
             break;
@@ -86,6 +88,7 @@ export function connect(){
         },
         (peerId) => {
             session.notice = `Could not connect to ${session.usernames[peerId] ?? "a participant"}.`;
+            track("peer_conection_failed");
         });
 }
 export function disconnect(){
@@ -96,6 +99,7 @@ export function disconnect(){
 
 export function sendToPeers(text: string){
     call?.sendMessage(text);
+    track("message_sent", {peers: session.remoteStreams.length});
 }
 
 export async function joinCall(createRoom: boolean): Promise<boolean>
@@ -110,6 +114,7 @@ export async function joinCall(createRoom: boolean): Promise<boolean>
             video: true
         });
     } catch(err){
+        track("media_access_failed", {reason: err instanceof Error ?err.name : "unknown"});
         session.status = "Could not use the camera or microphone. " +
             "Check the browser permission and that no other app is using them."
     }
@@ -126,17 +131,24 @@ export async function joinCall(createRoom: boolean): Promise<boolean>
     socket.send({type: "join", room, createRoom, name: session.username});
     return true;
 }
-export function startCall()
+export async function startCall()
 {
     session.roomName = generateRoomId(20);
-     return joinCall(true);
+    const ok = await joinCall(true);
+    if(ok) track("call_started");
+
+     return ok;
 }
-export function tryJoinCall()
+export async function tryJoinCall()
 {
-    return joinCall(false);
+    const ok = await joinCall(false);
+    if(ok) track("joined");
+    return ok;
 }
 export function leaveCall()
 {
+    if(session.joined) track("call_left");
+
     socket?.send({type: "leave"});
     call?.close();
     stopStream();

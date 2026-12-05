@@ -3,6 +3,7 @@ import {randomUUID} from "node:crypto";
 import type {AddressInfo} from "node:net";
 import {parseClientMessage} from "./validate.js";
 import type {ClientMessage, ServerMessage} from "../../shared/types.js";
+import {track, trackError} from "./analytics.js";
 
 type Client = {
     id: string;
@@ -51,7 +52,11 @@ export function startServer(port: number): Promise<RunningServer>
         const peers = getPeersInRoom(room, client.id);
         for(const peer of peers)
             send(peer.socket, {type:"peer-left", id:client.id});
-        if(peers.length === 0) removeRoom(room);
+        if(peers.length === 0) {
+            removeRoom(room);
+            track("room_closed");
+        }
+        track("peer_left", {remaining: peers.length});
 
         client.room = undefined;
     }
@@ -62,17 +67,22 @@ export function startServer(port: number): Promise<RunningServer>
             case "join": {
                 if(!message.createRoom && !roomIdExists(message.room)){
                     send(client.socket, {type: "room-not-found", room: message.room});
+                    track("room_not_found");
                     break;
                 }
                 client.name = message.name.trim().slice(0, 30) || "Guest";
 
                 leaveRoom(client);
+
+                const isNewRoom = !roomIdExists(message.room);
                 client.room = message.room;
                 addRoom(message.room);
+                if(isNewRoom) track("room_created");
 
                 const peers = getPeersInRoom(client.room, client.id);
                 send(client.socket, {type: "joined", room: client.room,
                     peers: peers.map((p) => ({id: p.id, name: p.name})) });
+                track("peer_joined", {roomSize: peers.length + 1});
 
                 for(const peer of peers)
                     send(peer.socket, {type: "peer-joined", id: client.id, name: client.name});
@@ -111,6 +121,7 @@ export function startServer(port: number): Promise<RunningServer>
                 handleClientMessage(client, message);
             } catch(error){
                 console.error("error handling message: ", error);
+                trackError(error);
             }
         });
 
