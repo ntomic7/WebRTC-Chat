@@ -1,4 +1,5 @@
-import {createCall, type Call} from "./call";
+import {createCall, setIceServers, type Call} from "./call";
+import {fetchIceServers} from "./iceServers";
 import {createSocket, type Socket} from "./socket";
 import type {ServerMessage} from "../../../shared/types";
 import {refreshStatus, updateStatus} from "./statusMessages";
@@ -90,6 +91,9 @@ export function connect(){
             session.notice = `Could not connect to ${session.usernames[peerId] ?? "a participant"}.`;
             track("peer_conection_failed");
         });
+    fetchIceServers().then((servers) => {
+        if(servers) setIceServers(servers);
+    });
 }
 export function disconnect(){
     call?.close();

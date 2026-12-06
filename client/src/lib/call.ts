@@ -1,9 +1,10 @@
 import type {Socket} from "./socket";
 import type {ServerMessage} from "../../../shared/types";
 
-const config: RTCConfiguration = {
-    iceServers: [{urls: "stun:stun.l.google.com:19302"}],
-};
+let iceServers: RTCIceServer[] = [{urls: "stun:stun.l.google.com:19302"}];
+export function setIceServers(servers: RTCIceServer[]) {
+    iceServers = servers;
+}
 
 export type Call = {
     setLocalStream: (stream: MediaStream) => void;
@@ -53,7 +54,7 @@ export function createCall(socket: Socket, onRemoteStream:
         if(!localStream) throw new Error("local stream not set");
         closePeer(peerId);
 
-        const newConnection = new RTCPeerConnection(config);
+        const newConnection = new RTCPeerConnection({iceServers});
         connections.set(peerId, newConnection);
 
         for(const track of localStream.getTracks()){
