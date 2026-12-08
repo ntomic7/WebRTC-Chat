@@ -16,7 +16,6 @@
   onMount(() => {
     session.roomName = getRoomFromUrl(window.location.search);
     if (session.roomName) joinCallModal?.showModal();
-    setTimeout(() => { throw new Error("source map test"); }, 1000);
     connect();
     return () => {disconnect();};
   });
