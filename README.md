@@ -1,9 +1,16 @@
 # WebRTC Chat
+![CI](https://github.com/ntomic7/WebRTC-Chat/actions/workflows/ci.yml/badge.svg)
+
 
 A video chat app with a text chat. People create a new room or join one using an invite link.
 Video, audio, and text messages go directly between their browsers using WebRTC.
 
-![CI](https://github.com/ntomic7/WebRTC-Chat/actions/workflows/ci.yml/badge.svg)
+The server runs on a free plan that sleeps when idle, so the first visit can take
+up to a minute to wake up.
+
+**Live demo:** [webrtc-chat.nataliatomic77.workers.dev](https://webrtc-chat.nataliatomic77.workers.dev)
+
+![A call with two people](docs/web-rtc.png)
 
 ## Features
 
@@ -11,8 +18,11 @@ Video, audio, and text messages go directly between their browsers using WebRTC.
 - Text chat over WebRTC data channels, so messages never touch the server
 - Invite links, random room ids, and display names
 - Mute and camera buttons, status messages for connection problems
+- Calls work across different networks: a TURN relay is used when no direct path exists
+- Responsive layout that works on phones
 
 ## Tech stack
+
 - **Client:** Svelte 5, TypeScript, Vite
 - **Server:** Node.js, TypeScript, WebSockets
 - **Tests:** Vitest (unit and integration), Playwright (end-to-end)
@@ -20,17 +30,12 @@ Video, audio, and text messages go directly between their browsers using WebRTC.
 - **Analytics:** PostHog, optional and off by default (see Telemetry)
 - **Packaging:** Docker 
 - **Hosting:** Render (server), Cloudflare (client) 
-
-**Live demo:** [webrtc-chat.nataliatomic77.workers.dev](https://webrtc-chat.nataliatomic77.workers.dev)
-
-The server runs on a free plan that sleeps when idle, so the first visit can take
-up to a minute to wake up.
+- **TURN relay:** Metered (hosted, free plan)
 
 
 ## Run it locally
 
-Start the server (port 8080):
-
+Start the server (port 8080 by default, set the PORT environment variable to change it):
 ```bash
 cd server
 npm install
@@ -90,16 +95,27 @@ GitHub Actions runs the server tests, the client build and the end-to-end tests 
 ## Telemetry
 
 The app can send usage data to PostHog. It is off unless the settings below are
-provided, so local runs and tests send nothing.
+provided, so local runs and tests send nothing. The live demo has it switched on.
 
 - **Sent:** event names and counts (call started, joined, left, message sent with the
   number of people in the room, room created or closed, connection failures), and
-  error reports with stack traces.
+  error reports with stack traces. Source maps are uploaded to PostHog during the
+  client build, so the traces show the original file names.
 - **Not sent:** chat text, names, room ids, video or audio. Click autocapture and
   session recording are switched off.
 
 To enable it, set `VITE_POSTHOG_KEY` and `VITE_POSTHOG_HOST` when building the client,
-and `POSTHOG_KEY` and `POSTHOG_HOST` for the server.
+and `POSTHOG_KEY` and `POSTHOG_HOST` for the server. To upload source maps, the client
+build also needs `POSTHOG_API_KEY` and `POSTHOG_PROJECT_ID`.
+
+## Deployment
+
+Both hosts deploy automatically from main.
+
+- **Client (Cloudflare):** build command `npm run build`, run in `client`. It needs
+  the build variables `VITE_WS_URL` (the server's `wss://` address) and
+  `VITE_TURN_CREDENTIALS_URL`, plus the PostHog ones listed under Telemetry.
+- **Server (Render):** a Docker service with root directory `server`. It reads `PORT`.
 
 ## Project structure
 ```
@@ -116,11 +132,14 @@ e2e/    Playwright end-to-end tests
   sender and receiver are in the same room, and it sets the `from` field itself
   instead of trusting the client.
 - **Who calls whom:** the person who joins last sends an offer to everyone already in
-    the room, so there is no confusion of who needs to send an offer.
+  the room, so two people never send offers to each other at the same time.
 - **Connections:** every person connects directly to every other person. That's simple and
   keeps video off the server, but it only works for small rooms (about 4 or 5 people).
+- **Connectivity:** browsers first try a direct connection. If that fails (strict
+  firewalls, some mobile networks), the media is relayed through a TURN server. It's
+  still encrypted, and the relay only carries traffic when it has to.
 - **Rooms:** they live in server memory and exist only while someone is inside. A
-    join request says whether it creates a room, and an unknown room id is rejected.
+  join request says whether it creates a room, and an unknown room id is rejected.
 - **Validation:** the server checks the shape and length of every incoming message,
   limits the message size, and ignores anything invalid, so one bad message can't
   crash it.
@@ -135,4 +154,6 @@ e2e/    Playwright end-to-end tests
   when it restarts.
 - **One server instance only:** rooms are kept in that process's memory.
 - **Connections don't scale:** only small rooms are possible. An SFU (a media server) would be the next step.
-- **Rooms have no passwords:** Anyone with the invite link can join.
+- **Rooms have no passwords:** anyone with the invite link can join.
+- **Relay quota:** the free TURN plan has a monthly data limit. When it runs out, calls
+    between networks that need the relay can fail, while direct connections keep working.
