@@ -131,8 +131,6 @@ e2e/    Playwright end-to-end tests
 
 ## Known limitations
 
-- **No TURN server:** only a public STUN server is used, so people behind strict
-  firewalls or some mobile networks may not be able to connect.
 - **Free server:** the server sleeps after 15 minutes without traffic, and rooms are lost
   when it restarts.
 - **One server instance only:** rooms are kept in that process's memory.
